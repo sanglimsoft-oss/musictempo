@@ -27,6 +27,7 @@ class PlayerState {
     this.pointA,
     this.repetitions = 0,
     this.rampOn = false,
+    this.gapLeft = 0,
   });
 
   final Track? track;
@@ -51,6 +52,9 @@ class PlayerState {
   final int repetitions;
   final bool rampOn;
 
+  /// Seconds until the loop starts again; 0 when not resting.
+  final int gapLeft;
+
   /// The speed in effect now.
   double get speed {
     final ramp = track?.ramp;
@@ -72,6 +76,7 @@ class PlayerState {
     int? Function()? pointA,
     int? repetitions,
     bool? rampOn,
+    int? gapLeft,
   }) => PlayerState(
     track: track ?? this.track,
     peaks: peaks ?? this.peaks,
@@ -84,6 +89,7 @@ class PlayerState {
     pointA: pointA == null ? this.pointA : pointA(),
     repetitions: repetitions ?? this.repetitions,
     rampOn: rampOn ?? this.rampOn,
+    gapLeft: gapLeft ?? this.gapLeft,
   );
 }
 
@@ -100,6 +106,9 @@ class PlayerController extends Notifier<PlayerState> {
   int _serial = 0;
   bool _resume = false;
 
+  /// Runs while resting between two repetitions.
+  Timer? _gap;
+
   /// Last position reported inside the loaded clip.
   Duration _last = Duration.zero;
 
@@ -109,10 +118,17 @@ class PlayerController extends Notifier<PlayerState> {
     final subscriptions = [
       engine.positions.listen(_onPosition),
       engine.playing.listen((playing) {
-        if (!state.busy) state = state.copyWith(playing: playing);
+        if (state.busy) return;
+        if (_gap != null) {
+          // Our own pause; playing again means someone else resumed.
+          if (!playing) return;
+          _cancelGap();
+        }
+        state = state.copyWith(playing: playing);
       }),
     ];
     ref.onDispose(() {
+      _gap?.cancel();
       for (final s in subscriptions) {
         unawaited(s.cancel());
       }
@@ -122,6 +138,7 @@ class PlayerController extends Notifier<PlayerState> {
 
   Future<void> open(Track track) async {
     if (state.track?.id == track.id && !state.failed) return;
+    _cancelGap();
     await _engine.pause();
     _resume = false;
     state = PlayerState(track: track, busy: true);
@@ -145,6 +162,7 @@ class PlayerController extends Notifier<PlayerState> {
   Future<void> close() async {
     _request++;
     _resume = false;
+    _cancelGap();
     // A render still running would write files for a song being deleted.
     await _queue;
     await _engine.pause();
@@ -155,6 +173,7 @@ class PlayerController extends Notifier<PlayerState> {
   Future<void> _reload(Duration position) {
     final request = ++_request;
     if (!state.busy) _resume = state.playing;
+    _cancelGap();
     state = state.copyWith(busy: true, failed: false, position: position);
     return _queue = _queue.then((_) => _load(request, position));
   }
@@ -223,7 +242,7 @@ class PlayerController extends Notifier<PlayerState> {
 
   void _onPosition(Duration position) {
     final track = state.track;
-    if (track == null || state.busy) return;
+    if (track == null || state.busy || _gap != null) return;
     final loop = state.loop;
     if (loop == null) {
       state = state.copyWith(position: position);
@@ -237,6 +256,46 @@ class PlayerController extends Notifier<PlayerState> {
       repetitions: wrapped ? state.repetitions + 1 : null,
     );
     if (state.speed != before) unawaited(_engine.setSpeed(state.speed));
+    if (wrapped && state.playing && track.gapSeconds > 0) {
+      _rest(track.gapSeconds);
+    }
+  }
+
+  /// Holds at the start of the loop for [seconds], counting down.
+  void _rest(int seconds) {
+    final track = state.track!;
+    _last = Duration.zero;
+    unawaited(_engine.pause());
+    unawaited(_engine.seek(Duration.zero));
+    state = state.copyWith(
+      position: track.timeOf(state.loop!.start),
+      gapLeft: seconds,
+    );
+    _gap = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (state.gapLeft > 1) {
+        state = state.copyWith(gapLeft: state.gapLeft - 1);
+      } else {
+        _cancelGap();
+        _engine.play();
+      }
+    });
+  }
+
+  /// Ends a rest without playing; returns whether there was one.
+  bool _cancelGap() {
+    final gap = _gap;
+    if (gap == null) return false;
+    gap.cancel();
+    _gap = null;
+    state = state.copyWith(gapLeft: 0);
+    return true;
+  }
+
+  /// Remembers the rest between repetitions of this song.
+  void setGap(int seconds) {
+    final track = state.track;
+    if (track == null) return;
+    _save(track.copyWith(gapSeconds: seconds.clamp(0, Track.maxGapSeconds)));
   }
 
   void togglePlay() {
@@ -245,6 +304,7 @@ class PlayerController extends Notifier<PlayerState> {
       _resume = !_resume;
       state = state.copyWith(playing: _resume);
     } else if (state.playing) {
+      _cancelGap();
       state = state.copyWith(playing: false);
       unawaited(_engine.pause());
     } else {
@@ -257,6 +317,7 @@ class PlayerController extends Notifier<PlayerState> {
   void seek(Duration position) {
     final track = state.track;
     if (track == null || state.busy) return;
+    final rested = _cancelGap();
     var target = position < Duration.zero ? Duration.zero : position;
     if (target > track.duration) target = track.duration;
     final loop = state.loop;
@@ -272,6 +333,7 @@ class PlayerController extends Notifier<PlayerState> {
       unawaited(_engine.seek(target));
     }
     state = state.copyWith(position: target);
+    if (rested) _engine.play();
   }
 
   void _save(Track track) {

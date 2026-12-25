@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:musictempo_core/musictempo_core.dart';
 
 import '../../core/strings.dart';
+import '../../data/track.dart';
 import 'player_controller.dart';
 
 /// Speeds the looped section up a little every few repetitions.
@@ -81,9 +82,42 @@ class _PracticeCardState extends ConsumerState<PracticeCard> {
       ),
     );
     final (on, looping, repetitions, speed) = state;
+    final (gap, left) = ref.watch(
+      playerProvider.select((s) => (s.track?.gapSeconds ?? 0, s.gapLeft)),
+    );
     final player = ref.read(playerProvider.notifier);
     return Column(
       children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                left > 0
+                    ? context.t('Starts again in $left', '$left초 뒤 다시 시작')
+                    : context.t('Pause between repeats', '반복 사이 쉼'),
+              ),
+            ),
+            IconButton(
+              tooltip: context.t('Shorter pause', '쉼 줄이기'),
+              icon: const Icon(Icons.remove),
+              onPressed: gap > 0 ? () => player.setGap(gap - 1) : null,
+            ),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 52),
+              child: Text(
+                context.t('${gap}s', '$gap초'),
+                textAlign: TextAlign.center,
+              ),
+            ),
+            IconButton(
+              tooltip: context.t('Longer pause', '쉼 늘리기'),
+              icon: const Icon(Icons.add),
+              onPressed: gap < Track.maxGapSeconds
+                  ? () => player.setGap(gap + 1)
+                  : null,
+            ),
+          ],
+        ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(context.t('Speed practice', '점점 빠르게 연습')),

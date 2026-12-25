@@ -11,6 +11,7 @@ class Track {
     this.semitones = 0,
     this.loops = const [],
     this.ramp,
+    this.gapSeconds = 0,
   });
 
   factory Track.fromJson(Map<String, Object?> json) {
@@ -37,6 +38,7 @@ class Track {
       ramp: ramp == null
           ? null
           : SpeedRamp.fromJson(ramp as Map<String, Object?>),
+      gapSeconds: (json['gapSeconds'] as int? ?? 0).clamp(0, maxGapSeconds),
     );
   }
 
@@ -48,6 +50,10 @@ class Track {
   final int semitones;
   final List<LoopRegion> loops;
   final SpeedRamp? ramp;
+
+  /// The rest before a looped section starts again.
+  final int gapSeconds;
+  static const maxGapSeconds = 5;
 
   Duration get duration => timeOf(frames);
 
@@ -66,6 +72,7 @@ class Track {
     int? semitones,
     List<LoopRegion>? loops,
     SpeedRamp? Function()? ramp,
+    int? gapSeconds,
   }) => Track(
     id: id,
     title: title ?? this.title,
@@ -75,6 +82,7 @@ class Track {
     semitones: semitones ?? this.semitones,
     loops: loops ?? this.loops,
     ramp: ramp == null ? this.ramp : ramp(),
+    gapSeconds: gapSeconds ?? this.gapSeconds,
   );
 
   Map<String, Object?> toJson() => {
@@ -86,5 +94,6 @@ class Track {
     'semitones': semitones,
     'loops': LoopSet(sampleRate: sampleRate, regions: loops).toJson(),
     'ramp': ramp?.toJson(),
+    'gapSeconds': gapSeconds,
   };
 }
