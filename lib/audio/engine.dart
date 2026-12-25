@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:audio_session/audio_session.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
@@ -19,6 +22,10 @@ abstract class AudioEngine {
   Future<void> setSpeed(double speed);
   Stream<Duration> get positions;
   Stream<bool> get playing;
+
+  /// Headphones unplugged, or another app taking the audio. Reported even
+  /// while paused, when [playing] does not change.
+  Stream<void> get interruptions;
   void dispose();
 }
 
@@ -29,9 +36,16 @@ class JustAudioEngine implements AudioEngine {
       await _player.pause();
       await _player.seek(Duration.zero);
     });
+    AudioSession.instance.then((session) {
+      session.becomingNoisyEventStream.listen(_interruptions.add);
+      session.interruptionEventStream
+          .where((e) => e.begin && e.type != AudioInterruptionType.duck)
+          .listen((_) => _interruptions.add(null));
+    });
   }
 
   final _player = AudioPlayer();
+  final _interruptions = StreamController<void>.broadcast();
 
   @override
   Future<void> load(
@@ -71,6 +85,9 @@ class JustAudioEngine implements AudioEngine {
 
   @override
   Stream<bool> get playing => _player.playingStream;
+
+  @override
+  Stream<void> get interruptions => _interruptions.stream;
 
   @override
   void dispose() => _player.dispose();

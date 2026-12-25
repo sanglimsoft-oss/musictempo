@@ -13,6 +13,7 @@ class _Engine implements AudioEngine {
   final position = StreamController<Duration>.broadcast(sync: true);
   int plays = 0;
   int pauses = 0;
+  final interrupted = StreamController<void>.broadcast(sync: true);
 
   @override
   Future<void> load(
@@ -34,6 +35,8 @@ class _Engine implements AudioEngine {
   Stream<Duration> get positions => position.stream;
   @override
   Stream<bool> get playing => const Stream.empty();
+  @override
+  Stream<void> get interruptions => interrupted.stream;
   @override
   void dispose() {}
 }
@@ -99,5 +102,16 @@ void main() {
     await tester.tap(find.byTooltip('Pause'));
     await tester.pump(const Duration(seconds: 3));
     expect(engine.plays, plays + 1);
+
+    // Unplugging headphones during a rest cancels it too.
+    await tester.tap(find.byTooltip('Play'));
+    await tester.pump();
+    engine.position.add(const Duration(milliseconds: 2900));
+    engine.position.add(const Duration(milliseconds: 20));
+    await tester.pump();
+    engine.interrupted.add(null);
+    await tester.pump(const Duration(seconds: 3));
+    expect(engine.plays, plays + 2);
+    expect(find.byTooltip('Play'), findsOneWidget);
   });
 }

@@ -126,6 +126,10 @@ class PlayerController extends Notifier<PlayerState> {
         }
         state = state.copyWith(playing: playing);
       }),
+      // The player is already paused during a rest, so end the rest here.
+      engine.interruptions.listen((_) {
+        if (_cancelGap()) state = state.copyWith(playing: false);
+      }),
     ];
     ref.onDispose(() {
       _gap?.cancel();

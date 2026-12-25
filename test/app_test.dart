@@ -36,6 +36,8 @@ class _Engine implements AudioEngine {
   @override
   Stream<bool> get playing => const Stream.empty();
   @override
+  Stream<void> get interruptions => const Stream.empty();
+  @override
   void dispose() {}
 }
 
