@@ -42,7 +42,21 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(playerProvider);
+    // Everything but the position: playback must not rebuild the whole page.
+    ref.watch(
+      playerProvider.select(
+        (s) => (
+          s.track,
+          s.playing,
+          s.busy,
+          s.failed,
+          s.loop,
+          s.savedIndex,
+          s.speed,
+        ),
+      ),
+    );
+    final state = ref.read(playerProvider);
     final player = ref.read(playerProvider.notifier);
     final track = state.track;
     if (track == null) return const Scaffold();
