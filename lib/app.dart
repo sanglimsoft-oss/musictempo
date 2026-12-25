@@ -12,9 +12,9 @@ class App extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       supportedLocales: const [Locale('en'), Locale('ko')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: ThemeData(colorSchemeSeed: Colors.black),
+      theme: ThemeData(colorSchemeSeed: const Color(0xFF2F5D73)),
       darkTheme: ThemeData(
-        colorSchemeSeed: Colors.black,
+        colorSchemeSeed: const Color(0xFF2F5D73),
         brightness: Brightness.dark,
       ),
       home: const HomePage(),

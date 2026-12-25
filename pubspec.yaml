@@ -16,6 +16,12 @@ dependencies:
   url_launcher: ^6.3.0
   musictempo_core:
     path: packages/musictempo_core
+  just_audio: ^0.10.6
+  just_audio_background: ^0.0.1-beta.17
+  audio_session: ^0.2.4
+  file_selector: ^1.1.0
+  path_provider: ^2.1.7
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:
