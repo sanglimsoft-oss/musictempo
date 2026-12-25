@@ -60,7 +60,10 @@ class _PracticeCardState extends ConsumerState<PracticeCard> {
           icon: const Icon(Icons.remove),
           onPressed: current > min ? () => change(current - by) : null,
         ),
-        SizedBox(width: 52, child: Text(value, textAlign: TextAlign.center)),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 52),
+          child: Text(value, textAlign: TextAlign.center),
+        ),
         IconButton(
           tooltip: '$label +',
           icon: const Icon(Icons.add),

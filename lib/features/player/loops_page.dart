@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sanglimsoft_design/sanglimsoft_design.dart';
 
 import '../../core/strings.dart';
 import 'dialogs.dart';
@@ -22,7 +23,7 @@ class LoopsPage extends ConsumerWidget {
       body: loops.isEmpty
           ? Center(
               child: Padding(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.all(SlGap.l),
                 child: Text(
                   context.t(
                     'No saved sections. Choose a section in the player and '
@@ -33,37 +34,45 @@ class LoopsPage extends ConsumerWidget {
                 ),
               ),
             )
-          : ListView.builder(
+          : ListView.separated(
+              padding: const EdgeInsets.all(SlGap.m),
               itemCount: loops.length,
-              itemBuilder: (context, i) => ListTile(
-                selected: state.$2 == i,
-                title: Text(loops[i].name),
-                subtitle: Text(
-                  '${formatTime(track!.timeOf(loops[i].start), precise: true)}'
-                  ' – '
-                  '${formatTime(track.timeOf(loops[i].end), precise: true)}',
-                ),
-                onTap: () {
-                  player.playSaved(i);
-                  Navigator.pop(context);
-                },
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: context.t('Rename', '이름 바꾸기'),
-                      icon: const Icon(Icons.edit_outlined),
-                      onPressed: () async {
-                        final name = await askName(context, loops[i].name);
-                        if (name != null) player.renameLoop(i, name);
-                      },
-                    ),
-                    IconButton(
-                      tooltip: context.t('Delete', '삭제'),
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () => player.deleteLoop(i),
-                    ),
-                  ],
+              separatorBuilder: (_, _) => const SizedBox(height: SlGap.s),
+              itemBuilder: (context, i) => Card(
+                color: state.$2 == i
+                    ? Theme.of(context).colorScheme.primary
+                    : null,
+                child: ListTile(
+                  selected: state.$2 == i,
+                  selectedColor: Theme.of(context).colorScheme.onPrimary,
+                  title: Text(loops[i].name),
+                  subtitle: Text(
+                    '${formatTime(track!.timeOf(loops[i].start), precise: true)}'
+                    ' – '
+                    '${formatTime(track.timeOf(loops[i].end), precise: true)}',
+                  ),
+                  onTap: () {
+                    player.playSaved(i);
+                    Navigator.pop(context);
+                  },
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: context.t('Rename', '이름 바꾸기'),
+                        icon: const Icon(Icons.edit_outlined),
+                        onPressed: () async {
+                          final name = await askName(context, loops[i].name);
+                          if (name != null) player.renameLoop(i, name);
+                        },
+                      ),
+                      IconButton(
+                        tooltip: context.t('Delete', '삭제'),
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () => player.deleteLoop(i),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

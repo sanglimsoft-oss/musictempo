@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:sanglimsoft_design/sanglimsoft_design.dart';
 
 import '../../audio/worker.dart';
 
@@ -50,14 +51,17 @@ class _WaveformViewState extends State<WaveformView> {
             setState(() => _drag = null);
             if (drag != null) widget.onSelect(drag.$1, drag.$2);
           },
-          child: CustomPaint(
-            size: Size(constraints.maxWidth, 120),
-            painter: _WaveformPainter(
-              peaks: widget.peaks,
-              progress: widget.progress,
-              selection: _drag ?? widget.selection,
-              marker: widget.marker,
-              colors: Theme.of(context).colorScheme,
+          child: ClipRRect(
+            borderRadius: slCorners,
+            child: CustomPaint(
+              size: Size(constraints.maxWidth, 120),
+              painter: _WaveformPainter(
+                peaks: widget.peaks,
+                progress: widget.progress,
+                selection: _drag ?? widget.selection,
+                marker: widget.marker,
+                colors: Theme.of(context).colorScheme,
+              ),
             ),
           ),
         );
@@ -85,7 +89,7 @@ class _WaveformPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(
       Offset.zero & size,
-      Paint()..color = colors.surfaceContainerHighest,
+      Paint()..color = colors.surfaceContainer,
     );
     final selection = this.selection;
     if (selection != null) {
@@ -96,7 +100,7 @@ class _WaveformPainter extends CustomPainter {
           math.max(selection.$1, selection.$2) * size.width,
           size.height,
         ),
-        Paint()..color = colors.primary.withValues(alpha: 0.25),
+        Paint()..color = colors.primary.withValues(alpha: 0.18),
       );
     }
     final count = peaks.min.length;
@@ -126,8 +130,8 @@ class _WaveformPainter extends CustomPainter {
       Paint()..color = color,
     );
     final marker = this.marker;
-    if (marker != null) line(marker, colors.tertiary);
-    line(progress, colors.error);
+    if (marker != null) line(marker, colors.primary);
+    line(progress, colors.tertiary);
   }
 
   @override

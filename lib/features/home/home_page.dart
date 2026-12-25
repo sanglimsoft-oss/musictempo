@@ -1,6 +1,7 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sanglimsoft_design/sanglimsoft_design.dart';
 
 import '../../core/app_info.dart';
 import '../../core/strings.dart';
@@ -117,6 +118,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     void addSample() =>
         _add(() => ref.read(libraryProvider.notifier).addSample(sampleName));
     final tracks = library.value;
+    final add = _importing ? null : () => _add(_import);
+    final addLabel = context.t('Add song', '곡 추가');
 
     return Scaffold(
       appBar: AppBar(
@@ -132,36 +135,39 @@ class _HomePageState extends ConsumerState<HomePage> {
         ],
         bottom: _importing
             ? const PreferredSize(
-                preferredSize: Size.fromHeight(4),
+                preferredSize: Size.fromHeight(SlGap.xs),
                 child: LinearProgressIndicator(),
               )
             : null,
       ),
-      floatingActionButton: tracks == null || tracks.isEmpty
+      bottomNavigationBar: tracks == null
           ? null
-          : FloatingActionButton.extended(
-              onPressed: _importing ? null : () => _add(_import),
-              icon: const Icon(Icons.add),
-              label: Text(context.t('Add song', '곡 추가')),
-            ),
-      bottomNavigationBar: current == null
-          ? null
-          : SafeArea(
-              child: ListTile(
-                tileColor: Theme.of(context).colorScheme.surfaceContainerHigh,
-                title: Text(
-                  current.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                trailing: IconButton(
-                  tooltip: playing
-                      ? context.t('Pause', '일시정지')
-                      : context.t('Play', '재생'),
-                  icon: Icon(playing ? Icons.pause : Icons.play_arrow),
-                  onPressed: ref.read(playerProvider.notifier).togglePlay,
-                ),
-                onTap: _showPlayer,
+          : current == null
+          ? ActionDock(
+              action: ActionDot(
+                icon: Icons.add,
+                tooltip: addLabel,
+                onPressed: add,
+              ),
+              title: addLabel,
+              caption: 'mp3 · m4a · wav · flac',
+              onTap: add,
+            )
+          : ActionDock(
+              action: ActionDot(
+                icon: playing ? Icons.pause : Icons.play_arrow,
+                tooltip: playing
+                    ? context.t('Pause', '일시정지')
+                    : context.t('Play', '재생'),
+                onPressed: ref.read(playerProvider.notifier).togglePlay,
+              ),
+              title: current.title,
+              caption: formatTime(current.duration),
+              onTap: _showPlayer,
+              trailing: IconButton(
+                tooltip: addLabel,
+                icon: const Icon(Icons.add),
+                onPressed: add,
               ),
             ),
       body: tracks == null
@@ -173,28 +179,18 @@ class _HomePageState extends ConsumerState<HomePage> {
           : tracks.isEmpty
           ? Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.all(SlGap.l),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.library_music_outlined, size: 48),
-                    const SizedBox(height: 16),
                     Text(
                       context.t(
-                        'Open a music file from your device (mp3, m4a, wav, '
-                            'flac). Slow it down, change the key and repeat '
-                            'the hard parts.',
-                        '기기에 있는 음악 파일(mp3, m4a, wav, flac)을 열어 '
-                            '느리게 틀고, 음정을 바꾸고, 어려운 구간을 반복하세요.',
+                        'Slow down your music and repeat the hard parts.',
+                        '음악을 느리게 틀고 어려운 구간을 반복하세요.',
                       ),
                       textAlign: TextAlign.center,
                     ),
-                    const SizedBox(height: 24),
-                    FilledButton.icon(
-                      onPressed: _importing ? null : () => _add(_import),
-                      icon: const Icon(Icons.add),
-                      label: Text(context.t('Add song', '곡 추가')),
-                    ),
+                    const SizedBox(height: SlGap.m),
                     TextButton(
                       onPressed: _importing ? null : addSample,
                       child: Text(context.t('Try a sample', '예시 곡으로 해 보기')),
@@ -203,29 +199,41 @@ class _HomePageState extends ConsumerState<HomePage> {
                 ),
               ),
             )
-          : ListView(
-              padding: const EdgeInsets.only(bottom: 88),
-              children: [
-                for (final track in tracks)
-                  ListTile(
-                    selected: current?.id == track.id,
-                    title: Text(
-                      track.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+          : GridView.builder(
+              padding: const EdgeInsets.all(SlGap.m),
+              gridDelegate: tileGrid(context, captions: true),
+              itemCount: tracks.length,
+              itemBuilder: (context, i) {
+                final track = tracks[i];
+                final selected = current?.id == track.id;
+                final colors = Theme.of(context).colorScheme;
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    SlTile(
+                      label: track.title,
+                      icon: Icons.music_note,
+                      caption:
+                          '${formatTime(track.duration)} · '
+                          '${(track.speed * 100).round()}%',
+                      selected: selected,
+                      onTap: () => _open(track),
                     ),
-                    subtitle: Text(
-                      '${formatTime(track.duration)} · '
-                      '${(track.speed * 100).round()}%',
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      child: IconButton(
+                        tooltip: context.t('Delete', '삭제'),
+                        icon: const Icon(Icons.delete_outline),
+                        color: selected
+                            ? colors.onPrimary
+                            : colors.onSurfaceVariant,
+                        onPressed: () => _delete(track),
+                      ),
                     ),
-                    onTap: () => _open(track),
-                    trailing: IconButton(
-                      tooltip: context.t('Delete', '삭제'),
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () => _delete(track),
-                    ),
-                  ),
-              ],
+                  ],
+                );
+              },
             ),
     );
   }
