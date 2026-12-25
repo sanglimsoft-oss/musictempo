@@ -93,21 +93,36 @@ class Wsola {
     final wanted = _read(target, hop);
     final span = _read(first, end - first + hop);
 
+    // Running sum of squares, so each candidate's energy is one subtraction.
+    final squares = Float64List(span.length + 1);
+    for (var i = 0; i < span.length; i++) {
+      squares[i + 1] = squares[i] + span[i] * span[i];
+    }
+
+    final length = wanted.length;
     var best = centre;
     var bestScore = double.negativeInfinity;
     // Nearest candidates first, so that ties keep the nominal position.
     for (var distance = 0; distance <= search; distance++) {
-      for (final candidate in [centre - distance, centre + distance]) {
+      for (var side = 0; side < 2; side++) {
+        final candidate = side == 0 ? centre - distance : centre + distance;
         if (candidate < first || candidate > end) continue;
         final offset = (candidate - first) * channels;
-        var dot = 0.0;
-        var energy = 0.0;
-        for (var i = 0; i < wanted.length; i++) {
-          final v = span[offset + i];
-          dot += v * wanted[i];
-          energy += v * v;
+        // Four independent sums let the processor overlap the additions.
+        var d0 = 0.0, d1 = 0.0, d2 = 0.0, d3 = 0.0;
+        var i = 0;
+        for (; i + 3 < length; i += 4) {
+          d0 += span[offset + i] * wanted[i];
+          d1 += span[offset + i + 1] * wanted[i + 1];
+          d2 += span[offset + i + 2] * wanted[i + 2];
+          d3 += span[offset + i + 3] * wanted[i + 3];
         }
-        final score = energy > 0 ? dot / math.sqrt(energy) : 0.0;
+        for (; i < length; i++) {
+          d0 += span[offset + i] * wanted[i];
+        }
+        final dot = d0 + d1 + d2 + d3;
+        final energy = squares[offset + length] - squares[offset];
+        final score = energy > 1e-12 ? dot / math.sqrt(energy) : 0.0;
         if (score > bestScore + 1e-9) {
           bestScore = score;
           best = candidate;
