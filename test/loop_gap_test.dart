@@ -73,9 +73,12 @@ void main() {
     await tester.pumpAndSettle();
     final longer = find.byTooltip('Longer pause');
     await tester.scrollUntilVisible(longer, 200, scrollable: list);
-    await tester.tap(longer);
+    // Each tap needs a frame, or the button still holds the old value.
     await tester.tap(longer);
     await tester.pump();
+    await tester.tap(longer);
+    await tester.pump();
+    expect(find.text('2s'), findsOneWidget);
     await tester.tap(find.byTooltip('Play'));
     await tester.pump();
     final plays = engine.plays;
