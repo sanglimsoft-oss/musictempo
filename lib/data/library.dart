@@ -35,16 +35,24 @@ class Library extends AsyncNotifier<List<Track>> {
   Future<List<Track>> build() async {
     _dir = await ref.watch(storageProvider.future);
     if (!_index.existsSync()) return const [];
+    final List<Object?> items;
     try {
-      final items = jsonDecode(_index.readAsStringSync()) as List<Object?>;
-      return [
-        for (final item in items) Track.fromJson(item! as Map<String, Object?>),
-      ];
+      items = jsonDecode(_index.readAsStringSync()) as List<Object?>;
     } catch (_) {
       // Keep the unreadable file for recovery instead of overwriting it.
       _index.renameSync('${_index.path}.broken');
       return const [];
     }
+    final tracks = <Track>[];
+    for (final item in items) {
+      try {
+        tracks.add(Track.fromJson(item! as Map<String, Object?>));
+      } catch (_) {
+        // One damaged entry must not hide the other songs.
+        _index.copySync('${_index.path}.broken');
+      }
+    }
+    return tracks;
   }
 
   void _write(List<Track> tracks) {

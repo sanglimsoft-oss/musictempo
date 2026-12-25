@@ -16,14 +16,24 @@ class Track {
   factory Track.fromJson(Map<String, Object?> json) {
     final loops = json['loops'];
     final ramp = json['ramp'];
+    final sampleRate = json['sampleRate']! as int;
+    final frames = json['frames']! as int;
+    if (sampleRate <= 0 || frames <= 0) {
+      throw const FormatException('invalid track length');
+    }
     return Track(
       id: json['id']! as String,
       title: json['title']! as String,
-      sampleRate: json['sampleRate']! as int,
-      frames: json['frames']! as int,
-      speed: (json['speed']! as num).toDouble(),
-      semitones: json['semitones']! as int,
-      loops: LoopSet.fromJson(loops! as Map<String, Object?>).regions,
+      sampleRate: sampleRate,
+      frames: frames,
+      speed: (json['speed']! as num).toDouble().clamp(minSpeed, maxSpeed),
+      semitones: (json['semitones']! as int).clamp(-12, 12),
+      loops: [
+        for (final r in LoopSet.fromJson(
+          loops! as Map<String, Object?>,
+        ).regions)
+          if (r.end <= frames) r,
+      ],
       ramp: ramp == null
           ? null
           : SpeedRamp.fromJson(ramp as Map<String, Object?>),

@@ -102,6 +102,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     if (confirmed != true || !mounted) return;
     if (ref.read(playerProvider).track?.id == track.id) {
       await ref.read(playerProvider.notifier).close();
+      if (!mounted) return;
     }
     ref.read(libraryProvider.notifier).remove(track.id);
   }

@@ -44,8 +44,11 @@ class _PracticeCardState extends ConsumerState<PracticeCard> {
   ) {
     void change(int next) {
       setState(() => set(next.clamp(min, max)));
+      final player = ref.read(playerProvider.notifier);
       if (ref.read(playerProvider).rampOn) {
-        ref.read(playerProvider.notifier).startRamp(_ramp);
+        player.startRamp(_ramp);
+      } else {
+        player.saveRamp(_ramp);
       }
     }
 

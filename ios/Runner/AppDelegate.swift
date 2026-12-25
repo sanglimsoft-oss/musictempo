@@ -54,10 +54,16 @@ private func decodeToWav(source: String, target: String) throws {
     throw CocoaError(.fileReadCorruptFile)
   }
   var size = 0
-  while input.framePosition < input.length {
+  // The length of a compressed file is an estimate, so a read may come back empty.
+  var ended = false
+  while !ended && input.framePosition < input.length {
     try autoreleasepool {
       try input.read(into: buffer, frameCount: capacity)
-      guard buffer.frameLength > 0, let data = buffer.floatChannelData else {
+      if buffer.frameLength == 0 {
+        ended = true
+        return
+      }
+      guard let data = buffer.floatChannelData else {
         throw CocoaError(.fileReadCorruptFile)
       }
       let frames = Int(buffer.frameLength)

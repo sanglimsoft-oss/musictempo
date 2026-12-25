@@ -133,7 +133,9 @@ class PlayerController extends Notifier<PlayerState> {
       if (state.track?.id != track.id) return;
       state = state.copyWith(peaks: (min: audio.min, max: audio.max));
     } catch (_) {
-      state = state.copyWith(busy: false, failed: true);
+      if (state.track?.id == track.id) {
+        state = state.copyWith(busy: false, failed: true);
+      }
       return;
     }
     await _reload(Duration.zero);
@@ -143,6 +145,8 @@ class PlayerController extends Notifier<PlayerState> {
   Future<void> close() async {
     _request++;
     _resume = false;
+    // A render still running would write files for a song being deleted.
+    await _queue;
     await _engine.pause();
     state = const PlayerState();
   }
@@ -212,6 +216,8 @@ class PlayerController extends Notifier<PlayerState> {
     } catch (_) {
       if (request != _request) return;
       state = state.copyWith(busy: false, failed: true, playing: false);
+      // The previous clip must not keep playing behind the error.
+      await _engine.pause();
     }
   }
 
@@ -237,6 +243,7 @@ class PlayerController extends Notifier<PlayerState> {
     if (state.track == null) return;
     if (state.busy) {
       _resume = !_resume;
+      state = state.copyWith(playing: _resume);
     } else if (state.playing) {
       state = state.copyWith(playing: false);
       unawaited(_engine.pause());
@@ -277,6 +284,8 @@ class PlayerController extends Notifier<PlayerState> {
     final track = state.track;
     if (track == null) return;
     final rounded = (speed.clamp(minSpeed, maxSpeed) * 100).round() / 100;
+    // A dragged slider repeats values; do not rewrite the library for them.
+    if (rounded == track.speed && !state.rampOn) return;
     state = state.copyWith(rampOn: false);
     _save(track.copyWith(speed: rounded));
     unawaited(_engine.setSpeed(rounded));
@@ -288,6 +297,12 @@ class PlayerController extends Notifier<PlayerState> {
     if (track == null || semitones == track.semitones) return;
     _save(track.copyWith(semitones: semitones));
     await _reload(state.position);
+  }
+
+  /// Remembers the practice settings of this song without starting them.
+  void saveRamp(SpeedRamp ramp) {
+    final track = state.track;
+    if (track != null) _save(track.copyWith(ramp: () => ramp));
   }
 
   void startRamp(SpeedRamp ramp) {
@@ -311,6 +326,7 @@ class PlayerController extends Notifier<PlayerState> {
       savedIndex: () => savedIndex,
       pointA: () => null,
       repetitions: 0,
+      rampOn: loop == null ? false : null,
     );
     await _reload(loop == null ? position : track.timeOf(loop.start));
   }

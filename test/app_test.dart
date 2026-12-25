@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -110,6 +111,51 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  Map<String, Object?> entry(String id, String title) => {
+    'id': id,
+    'title': title,
+    'sampleRate': 44100,
+    'frames': 352800,
+    'speed': 0.65,
+    'semitones': 0,
+    'loops': {
+      'version': 1,
+      'sampleRate': 44100,
+      'regions': [
+        {'version': 1, 'start': 0, 'end': 44100, 'name': 'Bridge ' * 8},
+      ],
+    },
+    'ramp': null,
+  };
+
+  testWidgets('a restart restores songs next to a damaged entry', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final title = 'A very long song title ' * 6;
+    writeSampleTune('${dir.path}/a.wav');
+    File('${dir.path}/library.json').writeAsStringSync(
+      jsonEncode([
+        entry('a', title),
+        {...entry('b', 'Damaged'), 'sampleRate': 0},
+      ]),
+    );
+
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.text('Damaged'), findsNothing);
+    expect(File('${dir.path}/library.json.broken').existsSync(), isTrue);
+    await tester.tap(find.text(title));
+    await tester.pumpAndSettle();
+    expect(engine.speed, 0.65);
+    await tester.tap(find.byTooltip('Saved sections'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bridge ' * 8), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   test('pitch shifted and loop copies keep their length', () {
     final source = '${dir.path}/a.wav';

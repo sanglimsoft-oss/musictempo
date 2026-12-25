@@ -48,7 +48,8 @@ final exporterProvider = Provider<Exporter>(
 String exportName(PlayerState state) {
   final track = state.track!;
   var title = track.title.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
-  if (title.length > 40) title = title.substring(0, 40);
+  // Cut by code point so that an emoji is never split in half.
+  title = String.fromCharCodes(title.runes.take(40));
   final pitch = track.semitones > 0 ? '+${track.semitones}' : track.semitones;
   return '${title}_${(state.speed * 100).round()}pct_$pitch.wav';
 }
