@@ -17,6 +17,10 @@ Practice with your own music files: slow them down without changing the pitch an
 
 Files are decoded to WAV by the system codecs (`AVAudioFile`, `MediaCodec`) and kept in the app folder. Speed is handled by the platform player; pitch, loop clips and export are rendered by the core package.
 
+| Songs | Player | Sections |
+|---|---|---|
+| <img src="docs/home.png" width="240" alt="Songs with their saved speed"> | <img src="docs/player.png" width="240" alt="Waveform with speed and pitch controls"> | <img src="docs/sections.png" width="240" alt="Saved practice sections"> |
+
 ## Build
 
 ```sh
